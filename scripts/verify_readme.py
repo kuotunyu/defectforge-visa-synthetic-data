@@ -39,9 +39,9 @@ BLOCK_NAMES = (
 # docs/experiment_protocol.md requires Real-only and the best Filtered group to be
 # replicated across three seeds and reported as mean +/- std.
 MIN_REPLICATED_SEEDS = 3
-# A run whose thresholded Dice is exactly zero predicted background everywhere; a high
-# pixel AUROC on such a run means the probability map was informative and the fixed
-# threshold, not the model, produced the empty mask.
+CLASSIFICATION_ANCHOR_SEED = 42
+# Zero Dice means no overlap. Only the separate pixel-count diagnosis distinguishes
+# empty predictions from misplaced positive pixels. Pixel AUROC measures ranking.
 INFORMATIVE_PIXEL_AUROC = 0.80
 CLASSIFICATION_METRICS = (
     "macro_f1",
@@ -573,13 +573,13 @@ def outcome_payload(
         key="canonical_group",
         group_name="filtered_syn",
         metric="macro_f1",
-        seed=42,
+        seed=CLASSIFICATION_ANCHOR_SEED,
     ) - _mean_metric(
         classification_rows,
         key="canonical_group",
         group_name="real_only",
         metric="macro_f1",
-        seed=42,
+        seed=CLASSIFICATION_ANCHOR_SEED,
     )
     segmentation_delta = _macro_delta(segmentation_rows, "dice", ANCHOR_SEED)
     aupro_delta = _macro_delta(segmentation_rows, "aupro", ANCHOR_SEED)
@@ -675,8 +675,8 @@ def outcome_block(payload: Mapping[str, Any]) -> str:
     return "\n".join(
         [
             (
-                f"- Classification：已篩選 Synthetic Data 相對 Real-only 的平均 Macro-F1 "
-                f"差異為 `{classification_delta:+.4f}`。"
+                f"- Classification（seed {CLASSIFICATION_ANCHOR_SEED}）：已篩選 Synthetic Data "
+                f"相對 Real-only 的兩物件平均 Macro-F1 差異為 `{classification_delta:+.4f}`。"
             ),
             (
                 f"- Segmentation：已篩選 Synthetic Data 相對 Real-only 的平均 Dice "
@@ -701,8 +701,8 @@ def outcome_block(payload: Mapping[str, Any]) -> str:
                 f"`capsules/std_aug` 的 Dice 崩潰為**{collapse_verdict}**。"
             ),
             (
-                f"- {physical_runs} 個實跑的 Segmentation run 中有 {zero_dice_runs} 個在固定 "
-                f"threshold 0.5 下 Dice = 0（整張預測為背景），其中 {informative_runs} 個的 "
+                f"- {physical_runs} 次分割實驗中，{zero_dice_runs} 次在固定門檻 0.5 下 "
+                f"Dice = 0，表示預測遮罩與真實瑕疵沒有重疊。其中 {informative_runs} 次的 "
                 f"pixel AUROC 仍達 {INFORMATIVE_PIXEL_AUROC:.2f} 以上"
                 f"（最高 `{max_zero_dice_auroc:.4f}`）。"
             ),

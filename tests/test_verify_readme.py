@@ -137,6 +137,31 @@ def test_rendered_readme_preserves_negative_result() -> None:
     assert outcome["segmentation_negative"] is False
 
 
+def test_outcome_labels_the_single_seed_classification_delta() -> None:
+    rows = _classification_rows()
+    for row in rows:
+        if row["seed"] != "42" and row["canonical_group"] == "filtered_syn":
+            row["macro_f1"] = "0.90"
+    blocks, _ = render_blocks(rows, _segmentation_rows(), _reproduction_payload())
+    comparison = blocks["RESULT_OUTCOME"].splitlines()[0]
+    assert "seed 42" in comparison and "Macro-F1" in comparison and "`-0.0500`" in comparison
+
+
+def test_readme_distinguishes_empty_masks_from_missed_defects() -> None:
+    root = Path(__file__).resolve().parents[1]
+    diagnosis = json.loads((root / "reports/zero_dice_diagnosis.json").read_text(encoding="utf-8"))
+    zero = [run for run in diagnosis["runs"] if run["published_metrics"]["dice"] == 0]
+    misses = [run for run in zero if run["probability"]["pixels_at_or_above_threshold"] > 0]
+    empty = len(zero) - len(misses)
+    assert [run["run_name"] for run in misses] == ["m18_filtered_syn_pcb1_seed43"]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    assert f"{len(zero)} 次零 Dice 中，{empty} 次預測為空遮罩" in readme
+    assert f"另 {len(misses)} 次（`pcb1 / filtered_syn / seed 43`）" in readme
+    assert f"{len(zero)} zero-Dice runs" in readme and f"{empty} predicted empty masks" in readme
+    positives = misses[0]["probability"]["pixels_at_or_above_threshold"]
+    assert f"{positives:,} 個瑕疵像素" in readme and f"{positives:,} positive pixels" in readme
+
+
 def test_seed_variance_block_only_lists_replicated_groups() -> None:
     counts: Counter[tuple[str, str]] = Counter(
         (spec.object_name, spec.group) for spec in matrix_plan()
@@ -178,6 +203,8 @@ def test_outcome_discloses_threshold_sensitivity_without_replacing_dice() -> Non
     assert outcome["segmentation_aupro_delta"] > 0.0
     assert outcome["segmentation_metric_directions_agree"] is False
     assert "併列揭露" in blocks["RESULT_OUTCOME"]
+    assert "整張預測為背景" not in blocks["RESULT_OUTCOME"]
+    assert "與真實瑕疵沒有重疊" in blocks["RESULT_OUTCOME"]
     # all_mixed is an alias of filtered_syn and must not inflate the run count, once per seed.
     aliases = len(OBJECTS) * len(SEGMENTATION_SEEDS)
     assert outcome["segmentation_physical_runs"] == len(segmentation_rows) - aliases

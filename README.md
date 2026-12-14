@@ -258,19 +258,21 @@ v2 的完整數字見[補充結果](docs/results.md#v2-取樣檢驗)。
 結論只適用於本實驗的設定：VisA 的兩個物件、每個物件 10 張真實瑕疵圖、ConvNeXt-Tiny 與 SegFormer-B0。
 
 <!-- BEGIN VERIFIED RESULT_OUTCOME -->
-- Classification：已篩選 Synthetic Data 相對 Real-only 的平均 Macro-F1 差異為 `-0.2286`。
+- Classification（seed 42）：已篩選 Synthetic Data 相對 Real-only 的兩物件平均 Macro-F1 差異為 `-0.2286`。
 - Segmentation：已篩選 Synthetic Data 相對 Real-only 的平均 Dice 差異為 `-0.2264`（seed 42 錨點）。
 - Classification 負面結果：**是——已篩選 Synthetic Data 未提升平均 Macro-F1。**
 - Segmentation 負面結果：**是——已篩選 Synthetic Data 未提升平均 Dice。**
 - Segmentation（threshold-free）：seed 42 的平均 AUPRO 差異為 `+0.1046`，與 Dice **方向相反**。
 - **複跑後這個 AUPRO 提升沒有重現。**3 個 seed（42, 43, 44）的兩物件平均：Dice `-0.3296 ± 0.0903`、AUPRO `-0.1224 ± 0.1976`，兩者方向一致。seed 42 單獨呈現的 AUPRO 正向差異是該 seed 的特例。
 - 依 ADR-032 **執行前寫死**的規則判定：Dice／AUPRO 方向矛盾為**真實現象**（達標物件：pcb1）；`capsules/std_aug` 的 Dice 崩潰為**系統性**。
-- 48 個實跑的 Segmentation run 中有 23 個在固定 threshold 0.5 下 Dice = 0（整張預測為背景），其中 12 個的 pixel AUROC 仍達 0.80 以上（最高 `0.9066`）。
+- 48 次分割實驗中，23 次在固定門檻 0.5 下 Dice = 0，表示預測遮罩與真實瑕疵沒有重疊。其中 12 次的 pixel AUROC 仍達 0.80 以上（最高 `0.9066`）。
 - 主結論仍以預註冊的 Macro-F1 與 Dice 為準；AUPRO 與 threshold 敏感度是**併列揭露**，不是事後換指標。
 <!-- END VERIFIED RESULT_OUTCOME -->
 
-- 分類 AUROC 低於 0.5（例如 pcb1 已篩選合成資料的 `0.2229`）不是評分方向寫反：同一支評估程式在同一個測試集上，Real-only 得到 `0.9086`；v2 檢驗量到原取樣器在 1,600 次抽樣中只抽到真實瑕疵 14 次、合成瑕疵 769 次，保留真實瑕疵曝光後，validation 上 pcb1 的 AUROC 由 `0.3139` 回到 `0.9389`，但 capsules 仍低於 Real-only，所以曝光失衡只是部分原因（[v2 pilot 報告](reports/v2_pilot_report.md)）。
-- Dice = 0 的 23 個 run 中，22 個的最高預測機率低於 threshold 0.5（其中最高 `0.4530`），所以沒有任何像素被判為瑕疵；另 1 個有正像素，但完全沒有落在真實瑕疵上（[零 Dice 診斷報告](reports/zero_dice_diagnosis.md)）。
+- 23 次零 Dice 中，22 次預測為空遮罩，最高預測機率都低於門檻 0.5（最高 `0.4530`）。另 1 次（`pcb1 / filtered_syn / seed 43`）預測了 8,660 個瑕疵像素，全部落在標註範圍外。詳見[零 Dice 診斷報告](reports/zero_dice_diagnosis.md)。
+- 在 seed 42 的 pcb1 測試集上，同一支評估程式算出的分類 AUROC，已篩選合成資料組為 `0.2229`，Real-only 為 `0.9086`。這排除了評分方向寫反的解釋。v2 檢驗量到原取樣器在 1,600 次抽樣中只抽到真實瑕疵 14 次、合成瑕疵 769 次。保留真實瑕疵曝光後，validation 上 pcb1 的 AUROC 由 `0.3139` 回到 `0.9389`，但 capsules 仍低於 Real-only，所以曝光失衡只是部分原因（[v2 pilot 報告](reports/v2_pilot_report.md)）。
+
+> With seed 42, adding filtered synthetic data changed mean Macro-F1 by `-0.2286` across the two objects. Of the 23 zero-Dice runs across all three seeds at threshold 0.5, 22 predicted empty masks. The remaining run predicted 8,660 positive pixels, all outside the annotated defects.
 
 ---
 

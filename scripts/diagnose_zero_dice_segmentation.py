@@ -1,9 +1,8 @@
 """Explain why some M20 segmentation runs score exactly zero Dice at threshold 0.5.
 
-Six of the sixteen physical runs produce an empty binary mask on the frozen test set.
-Three of them still reach a high pixel AUROC, which suggests the probability map carried
-signal and the fixed threshold emptied the mask; the other three look close to random.
-This script replaces that inference with measurement.
+Six of the sixteen seed 42 runs produced empty masks on the frozen test set.
+Across all three seeds, 23 of 48 runs had zero Dice. Of these, 22 predicted empty
+masks and one predicted positive pixels entirely outside the annotated defects.
 
 For every run it reloads the frozen `data_manifest.json` test records and the run's own
 final SafeTensors checkpoint, re-runs inference, and then does two things:
@@ -47,8 +46,7 @@ from src.training.train_segmenter import (  # isort: skip
     segmentation_metrics,
 )
 
-# A run whose probability map ranks defect pixels this well is informative; an empty mask
-# is then a threshold artefact rather than a failed model.
+# Pixel AUROC measures ranking even when no pixel reaches the fixed threshold.
 INFORMATIVE_PIXEL_AUROC = 0.80
 # Published metrics are floats recomputed on another machine (Colab L4 vs local 4090),
 # so require agreement rather than bit-identity.
@@ -163,9 +161,9 @@ def classify(
 ) -> str:
     """Name what was measured, not what it is assumed to mean.
 
-    Every zero-Dice run observed so far peaks below the threshold, so "no pixel reaches
-    the threshold" alone does not separate an under-confident but correct model from one
-    whose most confident pixel is a false positive. Where the peak sits does.
+    A zero-Dice run can still predict positive pixels that miss every defect.
+    For empty masks, the peak location tells us whether the most confident
+    pixel fell inside a true defect.
     """
     if dice > 0.0:
         return "non_zero_dice"
