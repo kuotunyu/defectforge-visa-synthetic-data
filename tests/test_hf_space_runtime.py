@@ -213,6 +213,15 @@ def test_space_app_is_zh_tw_first_and_has_guided_empty_state() -> None:
     assert "border-left: 3px" not in source
 
 
+def test_security_policy_matches_the_space_upload_notice() -> None:
+    root = Path(__file__).resolve().parents[1]
+    policy = (root / "SECURITY.md").read_text(encoding="utf-8")
+    source = (root / "deploy/hf_space/app.py").read_text(encoding="utf-8")
+    assert "不保存使用者上傳影像" not in policy
+    assert "直到 Space 重新啟動" in policy
+    assert "直到 Space 重新啟動" in source
+
+
 def test_space_demo_examples_are_complete_and_hash_bound() -> None:
     root = Path(__file__).resolve().parents[1]
     example_root = root / "deploy/hf_space/examples"

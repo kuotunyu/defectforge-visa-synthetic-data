@@ -921,6 +921,8 @@ M16 raw evidence 顯示，500 張合成瑕疵加入後，單一 1,600-sample sch
 - runtime 預設自動選 CPU/GPU，但正式公開先用 CPU Basic。實測本機 CPU 的單張四模型
   lazy-load 後推論約 0.3–0.4 秒，因此不為展示常駐付費 GPU；只有遠端實測證明不足才升級。
 - Space 不保存上傳影像、private API 關閉、單併發、20 MB 上限、25 MP 解碼上限。
+  （2026-12-22 更正：「不保存上傳影像」不正確。Gradio 會把上傳影像與結果圖暫存在
+  Space 的暫存資料夾，直到 Space 重新啟動；本程式不會另外保存。）
 - `nvidia/segformer-b0-finetuned-ade-512-512` 的 upstream license 僅允許非商業研究／
   評估，因此 Space、README、完整 license copy 都要明示「非 production AOI」。
 - v2 先做 domain-balanced／curriculum pilot，只以 development validation 選策略。
