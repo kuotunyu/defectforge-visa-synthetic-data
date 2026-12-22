@@ -23,8 +23,8 @@ ConvNeXt-Tiny classifier 與 SegFormer-B0 segmenter。
 
 - 每個 SafeTensors 檔案載入時都會對照生成的 SHA256 manifest。
 - Checkpoint 在 evaluation 後才選定，不會改寫任何已發布指標。
-- 正式 segmentation threshold 是 `0.50`；UI slider 只影響視覺化。
-- 上傳影像只在 volatile application memory 中處理，本程式不會儲存檔案。
+- 正式 segmentation threshold 是 `0.50`；UI 的門檻選項（0.50／0.20）只影響視覺化。
+- Gradio 會把上傳影像與結果圖暫存在 Space 的暫存資料夾，直到 Space 重新啟動；本程式不會另外保存。
 - v1 實驗的 filtered synthetic data 平均增益為負，本專案如實公開該結果。
 
 ## 授權邊界

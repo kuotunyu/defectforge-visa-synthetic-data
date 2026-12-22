@@ -116,7 +116,7 @@ Has CAD ?
 `anomalygen-release`、`eval`、`finetune`、`prep-testcase`、`sdg-inference`、
 `sdg-refine`、`setup`）。這是課程的 Chapter 5，也是我們最容易做出差異化的地方：
 **我們用 Claude Code 的專案級 skills 復刻同一套 agentic flow**。
-開發期間使用的 Project-level Skills 屬 Owner 本機工作流程，不列入公開 Repository。
+開發期間使用的 Project-level Skills 中，公開 Repository 只收錄 `defectforge` 與 `df-guard`，其餘屬 Owner 本機工作流程。
 
 ---
 

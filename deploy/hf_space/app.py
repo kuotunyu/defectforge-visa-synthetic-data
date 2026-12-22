@@ -1404,8 +1404,8 @@ def build_app() -> gr.Blocks:
                 )
                 gr.HTML(
                     "<div class='df-privacy' lang='zh-Hant-TW'>"
-                    "<strong>隱私說明</strong><span>影像只在記憶體中處理；"
-                    "本程式不會儲存你上傳的檔案。</span></div>"
+                    "<strong>隱私說明</strong><span>Gradio 會把上傳影像與結果圖暫存在 "
+                    "Space 的暫存資料夾，直到 Space 重新啟動；本程式不會另外保存。</span></div>"
                 )
                 run = gr.Button("開始檢測", variant="primary", elem_id="df-run")
             with gr.Column(

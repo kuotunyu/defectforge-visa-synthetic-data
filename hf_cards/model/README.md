@@ -28,14 +28,14 @@ inpainting LoRA。權重必須搭配 ROI crop、binary mask 與 blend-back 流�
 
 ```text
 lora_sd2/
-  pcb1/final/
-  capsules/final/
+  pcb1/
+  capsules/
 lora_sdxl/
-  pcb1/final/
-  capsules/final/
+  pcb1/
+  capsules/
 ```
 
-Each final directory includes the UNet adapter, learned token embedding adapter(s),
+Each object directory includes the UNet adapter, learned token embedding adapter(s),
 tokenizer state, and final training configuration.
 
 | Family | Base repository | Immutable revision | Resolution |
