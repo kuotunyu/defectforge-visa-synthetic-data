@@ -1599,6 +1599,8 @@ if __name__ == "__main__":
         max_threads=4,
         max_file_size="20mb",
         enable_monitoring=False,
+        # Gradio 預設會在瀏覽器保存執行紀錄；關閉後才符合頁面說明。
+        run_history=False,
         blocked_paths=[str(MODEL_ROOT)],
         theme=gr.themes.Base(
             primary_hue=gr.themes.colors.emerald,
