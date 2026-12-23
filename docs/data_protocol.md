@@ -289,6 +289,10 @@ few-shot seed 的 GT mask
 6. 近似影像用 pHash 分群，同群必定同 split；跨界的群一律整群歸入 test
 7. 以上每一條都有對應的程式斷言（test blocklist 比對），不是只寫在文件上
 
+**已知限制（2026-12-23 補充）**：v2 起只用 validation 的合成資料試驗，合成圖的背景取自全部 train pool 正常圖
+（pcb1 602、capsules 361），其中包含 validation 的正常圖（pcb1 60、capsules 36）。同一張正常圖的合成瑕疵版可能進入訓練，
+原圖則用於驗證，因此這些試驗的 validation 分數可能受影響，方向與幅度未量測。正式測試使用獨立的 test 影像，不受影響。
+
 ---
 
 ## 7. 已知風險

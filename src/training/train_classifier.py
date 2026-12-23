@@ -764,14 +764,12 @@ def main() -> None:
     else:
         suffix = "cls_smoke" if args.smoke else str(config["output"]["run_subdirectory"])
         output_dir = paths.runs / suffix / run_name
-    output_dir.mkdir(parents=True, exist_ok=True)
-    preexisting = [path for path in output_dir.iterdir()]
+    preexisting = output_dir.is_dir() and any(output_dir.iterdir())
     require(not preexisting, f"Output directory is not empty: {output_dir}")
 
     data_payload = group.payload()
     data_manifest_sha256 = group_payload_sha256(group)
     data_payload["sha256"] = data_manifest_sha256
-    atomic_write_json(output_dir / "data_manifest.json", data_payload)
     config_sha256 = sha256_file(config_path)
     signature_payload = {
         "pipeline_version": config["pipeline_version"],
@@ -789,17 +787,6 @@ def main() -> None:
         "smoke": args.smoke,
     }
     run_signature = canonical_json_sha256(signature_payload)
-    atomic_write_json(
-        output_dir / "run_config.json",
-        {
-            **signature_payload,
-            "run_name": run_name,
-            "run_signature": run_signature,
-            "requested_group": group.requested_group,
-            "canonical_group": group.canonical_group,
-            "object": group.object_name,
-        },
-    )
     if args.dry_run:
         print(
             json.dumps(
@@ -821,6 +808,20 @@ def main() -> None:
             )
         )
         return
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    atomic_write_json(output_dir / "data_manifest.json", data_payload)
+    atomic_write_json(
+        output_dir / "run_config.json",
+        {
+            **signature_payload,
+            "run_name": run_name,
+            "run_signature": run_signature,
+            "requested_group": group.requested_group,
+            "canonical_group": group.canonical_group,
+            "object": group.object_name,
+        },
+    )
 
     report = train(
         paths=paths,
