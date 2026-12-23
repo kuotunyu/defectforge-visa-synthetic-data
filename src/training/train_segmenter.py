@@ -1066,6 +1066,7 @@ def main() -> None:
     drive_sync = None if args.drive_sync is None else args.drive_sync.resolve(strict=False)
     if (
         args.resume_from_checkpoint
+        and not args.dry_run
         and drive_sync is not None
         and not output_dir.exists()
         and drive_sync.exists()
@@ -1099,9 +1100,6 @@ def main() -> None:
     }
     run_signature = canonical_json_sha256(run_config)
     run_config["run_signature"] = run_signature
-    output_dir.mkdir(parents=True, exist_ok=True)
-    atomic_write_json(output_dir / "data_manifest.json", group.payload())
-    atomic_write_json(output_dir / "run_config.json", run_config)
 
     if args.dry_run:
         print(
@@ -1126,6 +1124,10 @@ def main() -> None:
         _sync_output(output_dir, drive_sync)
         print(f"Already complete: {output_dir}")
         return
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    atomic_write_json(output_dir / "data_manifest.json", group.payload())
+    atomic_write_json(output_dir / "run_config.json", run_config)
 
     report = train(
         paths=paths,
