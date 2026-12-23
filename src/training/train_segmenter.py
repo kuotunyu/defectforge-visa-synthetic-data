@@ -636,21 +636,24 @@ def _save_checkpoint(
     step: int,
     run_signature: str,
     drive_sync: Path | None,
+    selection: Mapping[str, Any] | None = None,
 ) -> Path:
     checkpoint = output_dir / f"checkpoint-{step}"
     checkpoint.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(checkpoint / "model", safe_serialization=True)
-    torch.save(
-        {
-            "schema_version": 1,
-            "step": step,
-            "run_signature": run_signature,
-            "optimizer": optimizer.state_dict(),
-            "scheduler": scheduler.state_dict(),
-            "scaler": scaler.state_dict(),
-        },
-        checkpoint / "state.pt",
-    )
+    state = {
+        "schema_version": 1,
+        "step": step,
+        "run_signature": run_signature,
+        "optimizer": optimizer.state_dict(),
+        "scheduler": scheduler.state_dict(),
+        "scaler": scaler.state_dict(),
+    }
+    if selection is not None:
+        state["selection"] = dict(selection)
+        if selection["best_metrics"] is not None:
+            shutil.copytree(output_dir / "final", checkpoint / "best_model", dirs_exist_ok=True)
+    torch.save(state, checkpoint / "state.pt")
     atomic_write_json(
         checkpoint / "checkpoint.json",
         {
@@ -672,7 +675,7 @@ def _restore_checkpoint(
     scheduler: torch.optim.lr_scheduler.LRScheduler,
     scaler: torch.amp.GradScaler,
     run_signature: str,
-) -> int:
+) -> dict[str, Any]:
     metadata = json.loads((checkpoint / "checkpoint.json").read_text(encoding="utf-8"))
     require(metadata["run_signature"] == run_signature, "Checkpoint run signature changed")
     weight_path = checkpoint / "model" / "model.safetensors"
@@ -683,7 +686,7 @@ def _restore_checkpoint(
     optimizer.load_state_dict(state["optimizer"])
     scheduler.load_state_dict(state["scheduler"])
     scaler.load_state_dict(state["scaler"])
-    return int(state["step"])
+    return state
 
 
 def _exposure_counts(
@@ -768,6 +771,9 @@ def train(
     )
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
     completed_steps = 0
+    best_metrics: dict[str, float] | None = None
+    best_step = 0
+    stale_evaluations = 0
     if resume_from_checkpoint is not None:
         checkpoints = _checkpoint_dirs(output_dir)
         checkpoint = (
@@ -776,7 +782,7 @@ def train(
             else Path(resume_from_checkpoint)
         )
         require(checkpoint.is_dir(), f"Resume checkpoint is missing: {checkpoint}")
-        completed_steps = _restore_checkpoint(
+        state = _restore_checkpoint(
             checkpoint=checkpoint,
             model=model,
             optimizer=optimizer,
@@ -784,6 +790,19 @@ def train(
             scaler=scaler,
             run_signature=run_signature,
         )
+        completed_steps = int(state["step"])
+        if group.mode == "development":
+            selection = state.get("selection")
+            require(
+                selection is not None,
+                "Development checkpoint has no best-score state; restart the run without resuming",
+            )
+            best_metrics = selection["best_metrics"]
+            best_step = selection["best_step"]
+            stale_evaluations = selection["stale_evaluations"]
+            if best_metrics is not None:
+                # final/ may already hold a newer model than this checkpoint knows about.
+                shutil.copytree(checkpoint / "best_model", output_dir / "final", dirs_exist_ok=True)
         model.to(device)
     require(completed_steps < total_steps, "Checkpoint already reached the requested total steps")
 
@@ -801,9 +820,6 @@ def train(
     loss_config = config["loss"]
     loss_history: list[dict[str, float]] = []
     validation_history: list[dict[str, Any]] = []
-    best_metrics: dict[str, float] | None = None
-    best_step = 0
-    stale_evaluations = 0
     checkpoint_every = max(1, int(training_config["checkpoint_every_steps"]))
     eval_every = max(1, int(training_config["eval_every_steps"]))
     training_started = time.perf_counter()
@@ -840,18 +856,6 @@ def train(
         scheduler.step()
         loss_history.append({"step": step, "loss": float(loss.detach().cpu()), **components})
 
-        if step % checkpoint_every == 0 and step < total_steps:
-            _save_checkpoint(
-                model=model,
-                optimizer=optimizer,
-                scheduler=scheduler,
-                scaler=scaler,
-                output_dir=output_dir,
-                step=step,
-                run_signature=run_signature,
-                drive_sync=drive_sync,
-            )
-
         should_evaluate = group.mode == "development" and (
             step % eval_every == 0 or step == total_steps
         )
@@ -883,6 +887,28 @@ def train(
                 stale_evaluations += 1
             if not smoke and stale_evaluations >= int(training_config["early_stopping_patience"]):
                 break
+
+        if step % checkpoint_every == 0 and step < total_steps:
+            _save_checkpoint(
+                model=model,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                scaler=scaler,
+                output_dir=output_dir,
+                step=step,
+                run_signature=run_signature,
+                drive_sync=drive_sync,
+                selection=(
+                    {
+                        "best_metrics": best_metrics,
+                        "best_step": best_step,
+                        "stale_evaluations": stale_evaluations,
+                    }
+                    if group.mode == "development"
+                    else None
+                ),
+            )
+
         if step >= total_steps:
             break
 
