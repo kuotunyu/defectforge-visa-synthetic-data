@@ -152,6 +152,19 @@ def loss_trajectory(run_dir: Path, *, window: int) -> dict[str, Any]:
     report = load_json(run_dir / "training_report.json")
     history = report["loss_history"]
     require(bool(history), f"{run_dir.name}: empty loss history")
+    # A resumed report can contain only the suffix, with absolute step numbers.
+    # Comparing its first window to the last would misstate full-run improvement.
+    executed = report.get("executed_steps")
+    require(
+        isinstance(history, list)
+        and type(executed) is int
+        and executed == len(history)
+        and all(
+            isinstance(row, dict) and type(row.get("step")) is int and row["step"] == expected
+            for expected, row in enumerate(history, start=1)
+        ),
+        f"{run_dir.name}: expected a complete loss history from step 1 to executed_steps",
+    )
     windows = []
     for end in range(window, len(history) + 1, window):
         chunk = history[end - window : end]
