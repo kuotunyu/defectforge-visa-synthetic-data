@@ -60,6 +60,7 @@ def _write_report(
                 "canonical_group": group,
                 "standard_augmentation": group == "std_aug",
                 "metrics": {"dice": 0.0 if group == "std_aug" else 0.5},
+                "executed_steps": steps,
                 "loss_history": history,
             }
         ),
@@ -115,3 +116,34 @@ def test_augmentation_that_does_not_block_learning_is_reported_as_engaged(tmp_pa
 
     assert comparison["dice_term_engaged_without_augmentation"] is True
     assert comparison["dice_term_engaged_with_augmentation"] is True
+
+
+@pytest.mark.parametrize(
+    ("steps", "executed"),
+    [
+        pytest.param([401, 402, 403, 404], 404, id="resumed-suffix"),
+        pytest.param([1, 2, 4, 5], 5, id="gap"),
+        pytest.param([1, 2, 2, 4], 4, id="duplicate"),
+        pytest.param([1, 3, 2, 4], 4, id="out-of-order"),
+        pytest.param([1, 2, 3, 4], 5, id="missing-tail"),
+        pytest.param([True, 2, 3, 4], 4, id="boolean-step"),
+        pytest.param([1, 2, 3, 4], None, id="unknown-total"),
+    ],
+)
+def test_loss_trajectory_rejects_incomplete_or_invalid_steps(
+    tmp_path: Path, steps: list[int], executed: int | None
+) -> None:
+    _write_report(
+        tmp_path, object_name="capsules", group="std_aug", seed=42,
+        dice_start=0.95, dice_end=0.90, steps=len(steps),
+    )
+    run = tmp_path / "capsules" / "runs" / "m18_std_aug_capsules_seed42"
+    path = run / "training_report.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    report["executed_steps"] = executed
+    for row, step in zip(report["loss_history"], steps, strict=True):
+        row["step"] = step
+    path.write_text(json.dumps(report), encoding="utf-8")
+
+    with pytest.raises(AugmentationDiagnosisError, match="complete loss history"):
+        loss_trajectory(run, window=2)
